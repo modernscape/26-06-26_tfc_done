@@ -1,0 +1,744 @@
+<!doctype html>
+<html>
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./style.css" />
+    <!-- <script src="./list.js"></script> -->
+    <!-- <script src="../../src/config.js" type="module"></script> -->
+    <link rel="stylesheet" href="./main.css" />
+    <style>
+      span.title {
+        position: fixed;
+        top: 2px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 1001;
+        color: #fff;
+        text-shadow: 0px 0px 3px #000000ab;
+        opacity: 0.8;
+        font-size: 14px;
+        text-align: center;
+        font-weight: 100;
+        color: #dddddd;
+        line-height: 1.4;
+      }
+      span.title::first-line {
+        font-size: 14px;
+        color: #fff;
+      }
+      span.title a {
+        color: #235450;
+        font-size: 14px;
+        display: block;
+        text-shadow: none;
+      }
+      .ps__rail-y:nth-last-child(3) .ps__thumb-y {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="bg-effect"></div>
+    <div id="color-changer" style="cursor: pointer" class="-top -loaded">
+      <div class="color-changer__dot">
+        <ul>
+          <li class=""><img src="./img/color0_dot.png" alt="SHINSHA" /></li>
+          <li><img src="./img/color1_dot.png" alt="WILD" /></li>
+          <li class=""><img src="./img/color2_dot.png" alt="ACROBATIC" /></li>
+          <li><img src="./img/color3_dot.png" alt="BRILLIANT" /></li>
+          <li><img src="./img/color4_dot.png" alt="EPOCH" /></li>
+          <li><img src="./img/color5_dot.png" alt="EVOLUTION" /></li>
+          <li><img src="./img/color6_dot.png" alt="FRESH" /></li>
+          <li class=""><img src="./img/color7_dot.png" alt="CASUAL" /></li>
+          <li class="-current"><img src="./img/color8_dot.png" alt="BREEZY" /></li>
+          <li><img src="./img/color9_dot.png" alt="EARTH" /></li>
+          <li><img src="./img/color10_dot.png" alt="PROGRESSIVE" /></li>
+        </ul>
+      </div>
+      <div class="color-changer__name -change">
+        <p class="name1">CASUAL</p>
+        <p class="name2">BREEZY</p>
+      </div>
+      <div class="color-changer__title">
+        <p>COLOR</p>
+      </div>
+      <div class="color-changer__popup">Select words</div>
+      <div class="color-changer__list">
+        <div class="list-wrapper ps ps--active-y">
+          <ul class="list-inner">
+            <li class="" style="cursor: pointer">SHINSHA</li>
+            <li style="cursor: pointer">WILD</li>
+            <li style="cursor: pointer" class="">ACROBATIC</li>
+            <li style="cursor: pointer">BRILLIANT</li>
+            <li style="cursor: pointer">EPOCH</li>
+            <li style="cursor: pointer">EVOLUTION</li>
+            <li style="cursor: pointer">FRESH</li>
+            <li style="cursor: pointer" class="">CASUAL</li>
+            <li style="cursor: pointer" class="-current">BREEZY</li>
+            <li style="cursor: pointer">EARTH</li>
+            <li style="cursor: pointer">PROGRESSIVE</li>
+          </ul>
+          <div class="ps__rail-x" style="left: 0px; top: 220px">
+            <div class="ps__thumb-x" tabindex="0" style="left: 0px; width: 0px"></div>
+          </div>
+          <div class="ps__rail-y" style="top: 220px; height: 142px; right: 0px">
+            <div class="ps__thumb-y" tabindex="0" style="top: 67px; height: 55px"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="container" class="-show2" style="transform: translate3d(0px, 0px, 0px)"></div>
+
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.101.1/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+        }
+      }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery.perfect-scrollbar/1.5.6/perfect-scrollbar.min.js"></script>
+    <script type="module" src="./webgl.js"></script>
+
+    <!--
+////////////////////////////////////////////////////
+///  moduleLoader_でない
+////////////////////////////////////////////////////
+-->
+
+    <script type="x-shader/x-fragment" id="fragmentShader">
+      uniform float mixRatio;
+      uniform sampler2D tDiffuse1;
+      uniform sampler2D tDiffuse2;
+      uniform sampler2D tMixTexture;
+      uniform int useTexture;
+      uniform float threshold;
+      varying vec2 vUv;
+      void main() {
+            vec4 texel1 = texture2D( tDiffuse1, vUv );
+            vec4 texel2 = texture2D( tDiffuse2, vUv );
+            if (useTexture==1) {
+            vec4 transitionTexel = texture2D( tMixTexture, vUv );
+            float r = mixRatio * (1.0 + threshold * 2.0) - threshold;
+            float mixf=clamp((transitionTexel.r - r)*(1.0/threshold), 0.0, 1.0);
+            gl_FragColor = mix( texel1, texel2, mixf );
+        } else {
+            gl_FragColor = mix( texel2, texel1, mixRatio );
+        }
+      }
+    </script>
+
+    <!--
+////////////////////////////////////////////////////
+///  moduleLoader_(379)  render　　描画
+////////////////////////////////////////////////////
+
+このシェーダーは流体の動きやビジュアルを生成するためのもので、速度ベクトルや圧力データを使用して色や形状を動的にレンダリングします。色相や明るさ、鮮やかさの調整を加えながら、リアルタイムに流体の視覚的な動きを描画します。 -->
+
+    <script type="x-shader/x-fragment" id="fragmentShader_379">
+      // 379
+      precision highp float;
+      #define GLSLIFY 1
+
+      uniform float time;
+      uniform float devicePixelRatio;
+      uniform float texPixelRatio;
+      uniform vec2 resolution;
+      uniform sampler2D dataTex;
+      uniform sampler2D outputImgTex;
+
+      uniform float brightness;
+      uniform float s1;
+      uniform float s2;
+
+      //
+      // Description : Array and textureless GLSL 2D simplex noise function.
+      //      Author : Ian McEwan, Ashima Arts.
+      //  Maintainer : ijm
+      //     Lastmod : 20110822 (ijm)
+      //     License : Copyright (C) 2011 Ashima Arts. All rights reserved.
+      //               Distributed under the MIT License. See LICENSE file.
+      //               https://github.com/ashima/webgl-noise
+      //
+
+      // mod289 と permute
+      // ノイズ関数（Simplex Noise）を生成する際に必要な、モジュロ演算と数値の操作。
+      // Simplex Noise: テクスチャやエフェクトで使われる滑らかなノイズ関数。視覚的にリアルな効果を与えるために使用されます。
+      vec3 mod289_4_0(vec3 x) {
+        return x - floor(x * (1.0 / 289.0)) * 289.0;
+      }
+
+      vec2 mod289_4_0(vec2 x) {
+        return x - floor(x * (1.0 / 289.0)) * 289.0;
+      }
+
+      vec3 permute_4_1(vec3 x) {
+        return mod289_4_0(((x*34.0)+1.0)*x);
+      }
+
+      // 2次元のSimplexノイズを生成します。
+      float snoise_4_2(vec2 v) {
+      const vec4 C = vec4(0.211324865405187,  // (3.0-sqrt(3.0))/6.0
+                            0.366025403784439,  // 0.5*(sqrt(3.0)-1.0)
+                           -0.577350269189626,  // -1.0 + 2.0 * C.x
+                            0.024390243902439); // 1.0 / 41.0
+        // First corner
+        vec2 i  = floor(v + dot(v, C.yy) );
+        vec2 x0 = v -   i + dot(i, C.xx);
+
+        // Other corners
+        vec2 i1;
+        //i1.x = step( x0.y, x0.x ); // x0.x > x0.y ? 1.0 : 0.0
+        //i1.y = 1.0 - i1.x;
+        i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+        // x0 = x0 - 0.0 + 0.0 * C.xx ;
+        // x1 = x0 - i1 + 1.0 * C.xx ;
+        // x2 = x0 - 1.0 + 2.0 * C.xx ;
+        vec4 x12 = x0.xyxy + C.xxzz;
+        x12.xy -= i1;
+
+        // Permutations
+        i = mod289_4_0(i); // Avoid truncation effects in permutation 順列における切り捨て効果を回避する
+        vec3 p = permute_4_1( permute_4_1( i.y + vec3(0.0, i1.y, 1.0 ))
+          + i.x + vec3(0.0, i1.x, 1.0 ));
+
+        vec3 m = max(0.5 - vec3(dot(x0,x0), dot(x12.xy,x12.xy), dot(x12.zw,x12.zw)), 0.0);
+        m = m*m;
+        m = m*m;
+
+        // Gradients: 41 points uniformly over a line, mapped onto a diamond.
+        // The ring size 17*17 = 289 is close to a multiple of 41 (41*7 = 287)
+
+        vec3 x = 2.0 * fract(p * C.www) - 1.0;
+        vec3 h = abs(x) - 0.5;
+        vec3 ox = floor(x + 0.5);
+        vec3 a0 = x - ox;
+
+        // Normalise gradients implicitly by scaling m
+        // mをスケーリングして暗黙的に勾配を正規化する
+        // Approximation of: m *= inversesqrt( a0*a0 + h*h );
+        m *= 1.79284291400159 - 0.85373472095314 * ( a0*a0 + h*h );
+
+        // Compute final noise value at P
+        vec3 g;
+        g.x  = a0.x  * x0.x  + h.x  * x0.y;
+        g.yz = a0.yz * x12.xz + h.yz * x12.yw;
+        return 130.0 * dot(m, g);
+      }
+
+      // 値を異なる範囲に線形マッピングします。
+      float map_1_3(float value, float inputMin, float inputMax, float outputMin, float outputMax, bool clamp) {
+        if(clamp == true) {
+          if(value < inputMin) return outputMin;
+          if(value > inputMax) return outputMax;
+        }
+
+      float p = (outputMax - outputMin) / (inputMax - inputMin);
+        return ((value - inputMin) * p) + outputMin;
+      }
+
+      // HSV（色相、彩度、明度）をRGB（赤、緑、青）に変換します。
+      vec3 hsv2rgb_2_4(vec3 c) {
+        vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+        vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+        return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+      }
+
+      // ⚪️ 流体の速度ベクトルをテクスチャからサンプリングします。
+      vec2 sampleVelocity_3_5(sampler2D tex, vec2 uv, vec2 resolution) {
+        vec2 cellOffset = vec2(0.0, 0.0);
+        vec2 multiplier = vec2(1.0, 1.0);
+
+        //free-slip boundary: the average flow across the boundary is restricted to 0
+        //avg(uA.xy, uB.xy) dot (boundary normal).xy = 0
+        //walls
+        if(uv.x < 0.0) {
+          cellOffset.x = 1.0;
+          multiplier.x = -1.0;
+
+        } else if(uv.x > 1.0) {
+          cellOffset.x = -1.0;
+          multiplier.x = -1.0;
+        }
+
+        if(uv.y < 0.0) {
+          cellOffset.y = 1.0;
+          multiplier.y = -1.0;
+
+        } else if(uv.y > 1.0) {
+          cellOffset.y = -1.0;
+          multiplier.y = -1.0;
+        }
+        return multiplier * texture2D(tex, uv + cellOffset / resolution).xy;
+      }
+
+      // テクスチャ内の4つの隣接するピクセルを線形補間して色を計算します。
+      vec4 bilerpColor(sampler2D tex, vec2 p, vec2 resolution) {
+        vec4 ij; // i0, j0, i1, j1
+        ij.xy = floor(p - 0.5) + 0.5;
+        ij.zw = ij.xy + 1.0;
+
+        vec4 uv = ij / resolution.xyxy;
+        vec3 d11 = texture2D(tex, uv.xy).rgb;
+        vec3 d21 = texture2D(tex, uv.zy).rgb;
+        vec3 d12 = texture2D(tex, uv.xw).rgb;
+        vec3 d22 = texture2D(tex, uv.zw).rgb;
+        vec2 a = p - ij.xy;
+
+        return vec4(mix(mix(d11, d21, a.x), mix(d12, d22, a.x), a.y), 1.0);
+      }
+
+      const float h1 = 0.1; //あまり影響ない
+      const float h2 = 0.3; //あまり影響ない
+      const float v1 = 0.9; //小さいと暗くなる
+      const float v2 = 1.0; //小さいと暗くなる
+
+      // js側にtweenさせる
+      // const float s1 = 0.12; //色相変化 影響大
+      // const float s2 = 0.14; //色相変化 明るい箇所
+
+      void main(){
+        vec2 r = resolution * devicePixelRatio;
+        vec2 uv = gl_FragCoord.xy / r;
+
+        vec4 data = texture2D(dataTex, uv);
+        vec2 velocity = data.xy;
+        float pressure = data.z;
+        float vLength = length(velocity);
+
+        vec4 color2 = vec4(hsv2rgb_2_4(vec3(
+          map_1_3(vLength * 0.3, 0.0, 1.0, h1, h2, false) + time * 0.0001,
+          map_1_3(pressure * 0.5, 0.0, 1.0, s1, s2, false),
+          map_1_3(1.0 - vLength * pressure * 0.3, 0.0, 1.0, v1, v2, false)
+        )), 1.0);
+
+        vec2 p = gl_FragCoord.xy - sampleVelocity_3_5(dataTex, uv, r) * 200.0;
+        vec4 color = bilerpColor(outputImgTex, p, r);
+
+        gl_FragColor = color * color2 * brightness;
+      }
+    </script>
+
+    <!--
+////////////////////////////////////////////////////
+///  moduleLoader_(380)   updateDivergence   発散
+////////////////////////////////////////////////////
+
+GLSL速度シミュレーション
+流体シミュレーションの一部で、特に「速度場（velocity field）」の**発散（divergence）**を計算する役割を持っています。-->
+
+    <script type="x-shader/x-fragment" id="fragmentShader_380">
+      // 380
+      precision highp float;
+      #define GLSLIFY 1
+
+      uniform float texPixelRatio;
+      uniform vec2 resolution;
+      uniform sampler2D dataTex;
+
+      vec2 sampleVelocity_1_0(sampler2D tex, vec2 uv, vec2 resolution) {
+        vec2 cellOffset = vec2(0.0, 0.0);
+        vec2 multiplier = vec2(1.0, 1.0);
+
+        //free-slip boundary: the average flow across the boundary is restricted to 0
+        // 境界を越える平均流量は0に制限される
+        //avg(uA.xy, uB.xy) dot (boundary normal).xy = 0
+        //walls
+        if(uv.x < 0.0) {
+          cellOffset.x = 1.0;
+          multiplier.x = -1.0;
+
+        } else if(uv.x > 1.0) {
+          cellOffset.x = -1.0;
+          multiplier.x = -1.0;
+        }
+
+        if(uv.y < 0.0) {
+          cellOffset.y = 1.0;
+          multiplier.y = -1.0;
+
+        } else if(uv.y > 1.0) {
+          cellOffset.y = -1.0;
+          multiplier.y = -1.0;
+        }
+
+        return multiplier * texture2D(tex, uv + cellOffset / resolution).xy;
+      }
+
+      void main(){
+        vec2 r = resolution * texPixelRatio;
+        vec4 data = texture2D(dataTex, gl_FragCoord.xy / r);
+
+        vec2 offsetX = vec2(1.0, 0.0);
+        vec2 offsetY = vec2(0.0, 1.0);
+
+        // 上下左右の速度
+        vec2 vLeft   = sampleVelocity_1_0(dataTex, (gl_FragCoord.xy - offsetX) / r, r);
+        vec2 vRight  = sampleVelocity_1_0(dataTex, (gl_FragCoord.xy + offsetX) / r, r);
+        vec2 vTop    = sampleVelocity_1_0(dataTex, (gl_FragCoord.xy - offsetY) / r, r);
+        vec2 vBottom = sampleVelocity_1_0(dataTex, (gl_FragCoord.xy + offsetY) / r, r);
+
+        //マウスの動きに反応する度合い
+        const float num = 0.5;
+
+        float divergence = ((vRight.x - vLeft.x) + (vBottom.y - vTop.y)) * num;
+        gl_FragColor = vec4(data.xy, data.z, divergence);
+      }
+    </script>
+
+    <!--
+////////////////////////////////////////////////////
+///  moduleLoader_(381)   updatePressure   圧力
+////////////////////////////////////////////////////
+
+圧力場のシェーダ解析
+流体シミュレーションに関連する計算を行うために使用されるものです。このシェーダでは、圧力（pressure）場の更新を行っています。 -->
+
+    <script type="x-shader/x-fragment" id="fragmentShader_381">
+      // 381
+      precision highp float;
+      #define GLSLIFY 1
+
+      uniform float texPixelRatio;
+      uniform float alpha;
+      uniform float beta;
+      uniform vec2 resolution;
+      uniform sampler2D dataTex;
+
+      float samplePressure_1_0(sampler2D tex, vec2 uv, vec2 resolution) {
+        vec2 cellOffset = vec2(0.0, 0.0);
+
+        //pure Neumann boundary conditions: 0 pressure gradient across the boundary
+        //dP/dx = 0
+        //walls
+        return texture2D(tex, uv + cellOffset / resolution).z;
+      }
+
+      void main(){
+        vec2 r = resolution * texPixelRatio;
+        vec4 data = texture2D(dataTex, gl_FragCoord.xy / r);
+
+        // 上下左右の圧力
+        float pLeft   = samplePressure_1_0(dataTex, (gl_FragCoord.xy - vec2(1.0, 0.0)) / r, r);
+        float pRight  = samplePressure_1_0(dataTex, (gl_FragCoord.xy + vec2(1.0, 0.0)) / r, r);
+        float pTop    = samplePressure_1_0(dataTex, (gl_FragCoord.xy - vec2(0.0, 1.0)) / r, r);
+        float pBottom = samplePressure_1_0(dataTex, (gl_FragCoord.xy + vec2(0.0, 1.0)) / r, r);
+
+        float divergence = data.w;
+        float pressure = (divergence * alpha + (pLeft + pRight + pTop + pBottom)) * 0.25 * beta;
+        gl_FragColor = vec4(data.xy, pressure, divergence);
+      }
+    </script>
+
+    <!--
+////////////////////////////////////////////////////
+///  moduleLoader_(382)   updateVelocity  速度
+////////////////////////////////////////////////////
+
+FluidRenderer.update()で更新される
+
+流体シミュレーション
+
+1. 圧力と速度の計算
+流体の圧力と速度ベクトルを計算し、流体の動きを表現します。
+
+2. ユーザー入力の影響
+マウスの位置（pointerPos）やその変化（beforePointerPos）を利用して、流体に対して外部からの力（マウスの影響）をシミュレーションします。
+
+3. 自動力の生成
+Perlinノイズや波動を使って、時間経過に伴う自然な力の変化をシミュレーションします。-->
+
+    <script type="x-shader/x-fragment" id="fragmentShader_382">
+      // 382
+      precision highp float;
+      #define GLSLIFY 1
+
+      uniform float time;
+      uniform float texPixelRatio;
+      uniform float viscosity;
+      uniform float forceRadius;
+      uniform float forceCoefficient;
+      uniform float autoforceCoefficient;
+      uniform vec2 resolution;
+      uniform sampler2D dataTex;
+      uniform vec2 pointerPos;
+      uniform vec2 beforePointerPos;
+
+      float map_1_0(float value, float inputMin, float inputMax, float outputMin, float outputMax, bool clamp) {
+        if(clamp == true) {
+          if(value < inputMin) return outputMin;
+          if(value > inputMax) return outputMax;
+        }
+
+        float p = (outputMax - outputMin) / (inputMax - inputMin);
+        return ((value - inputMin) * p) + outputMin;
+      }
+
+      float samplePressure_2_1(sampler2D tex, vec2 uv, vec2 resolution){
+        vec2 cellOffset = vec2(0.0, 0.0);
+        return texture2D(tex, uv + cellOffset / resolution).z;
+      }
+
+      //
+      // Description : Array and textureless GLSL 2D simplex noise function.
+      //      Author : Ian McEwan, Ashima Arts.
+      //  Maintainer : ijm
+      //     Lastmod : 20110822 (ijm)
+      //     License : Copyright (C) 2011 Ashima Arts. All rights reserved.
+      //               Distributed under the MIT License. See LICENSE file.
+      //               https://github.com/ashima/webgl-noise
+      //
+
+      vec3 mod289_3_2(vec3 x) {
+        return x - floor(x * (1.0 / 289.0)) * 289.0;
+      }
+
+      vec2 mod289_3_2(vec2 x) {
+        return x - floor(x * (1.0 / 289.0)) * 289.0;
+      }
+
+      vec3 permute_3_3(vec3 x) {
+        return mod289_3_2(((x*34.0)+1.0)*x);
+      }
+
+      float snoise_3_4(vec2 v) {
+        const vec4 C = vec4(0.211324865405187,  // (3.0-sqrt(3.0))/6.0
+                            0.366025403784439,  // 0.5*(sqrt(3.0)-1.0)
+                           -0.577350269189626,  // -1.0 + 2.0 * C.x
+                            0.024390243902439); // 1.0 / 41.0
+        // First corner
+        vec2 i  = floor(v + dot(v, C.yy) );
+        vec2 x0 = v -   i + dot(i, C.xx);
+
+        // Other corners
+        vec2 i1;
+        //i1.x = step( x0.y, x0.x ); // x0.x > x0.y ? 1.0 : 0.0
+        //i1.y = 1.0 - i1.x;
+        i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+        // x0 = x0 - 0.0 + 0.0 * C.xx ;
+        // x1 = x0 - i1 + 1.0 * C.xx ;
+        // x2 = x0 - 1.0 + 2.0 * C.xx ;
+        vec4 x12 = x0.xyxy + C.xxzz;
+        x12.xy -= i1;
+
+        // Permutations 置換
+        i = mod289_3_2(i); // Avoid truncation effects in permutation
+        vec3 p = permute_3_3( permute_3_3( i.y + vec3(0.0, i1.y, 1.0 ))
+          + i.x + vec3(0.0, i1.x, 1.0 ));
+
+        vec3 m = max(0.5 - vec3(dot(x0,x0), dot(x12.xy,x12.xy), dot(x12.zw,x12.zw)), 0.0);
+        m = m*m ;
+        m = m*m ;
+
+        // Gradients: 41 points uniformly over a line, mapped onto a diamond.
+        // The ring size 17*17 = 289 is close to a multiple of 41 (41*7 = 287)
+
+        vec3 x = 2.0 * fract(p * C.www) - 1.0;
+        vec3 h = abs(x) - 0.5;
+        vec3 ox = floor(x + 0.5);
+        vec3 a0 = x - ox;
+
+        // Normalise gradients implicitly by scaling m
+        // Approximation of: m *= inversesqrt( a0*a0 + h*h );
+        m *= 1.79284291400159 - 0.85373472095314 * ( a0*a0 + h*h );
+
+        // Compute final noise value at P
+        vec3 g;
+        g.x  = a0.x  * x0.x  + h.x  * x0.y;
+        g.yz = a0.yz * x12.xz + h.yz * x12.yw;
+        return 130.0 * dot(m, g);
+      }
+
+      void main(){
+        vec2 r = resolution * texPixelRatio;
+        vec2 uv = gl_FragCoord.xy / r;
+        vec4 data = texture2D(dataTex, uv);
+        vec2 v = data.xy;
+
+        vec2 offsetX = vec2(1.0, 0.0);
+        vec2 offsetY = vec2(0.0, 1.0);
+
+        // 上下左右の圧力
+        float pLeft   = samplePressure_2_1(dataTex, (gl_FragCoord.xy - offsetX) / r, r);
+        float pRight  = samplePressure_2_1(dataTex, (gl_FragCoord.xy + offsetX) / r, r);
+        float pTop    = samplePressure_2_1(dataTex, (gl_FragCoord.xy - offsetY) / r, r);
+        float pBottom = samplePressure_2_1(dataTex, (gl_FragCoord.xy + offsetY) / r, r);
+
+        // マウス
+        vec2 mPos = vec2(pointerPos.x * texPixelRatio, r.y - pointerPos.y * texPixelRatio);
+        vec2 mPPos = vec2(beforePointerPos.x * texPixelRatio, r.y - beforePointerPos.y * texPixelRatio);
+        vec2 mouseV = mPos - mPPos;
+        float len = length(mPos - uv * r) / forceRadius / texPixelRatio;
+        float d = clamp(1.0 - len, 0.0, 1.0) * length(mouseV) * forceCoefficient;
+        vec2 mforce = d * normalize(mPos - uv * r + mouseV);
+
+        // 自動
+        float noiseX = snoise_3_4(vec2(uv.s, -time / 10000.0 + uv.t));
+        float noiseY = snoise_3_4(vec2(time / 10000.0 + uv.s, uv.t));
+        float waveX = cos(time / 8000.0 + noiseX) * sin(time / 8000.0 + noiseX) * cos(time / 5000.0 + noiseX);
+        float waveY = sin(time / 8000.0 + noiseY) * cos(time / 8000.0 + noiseY) * sin(time / 5000.0 + noiseY);
+        waveX = map_1_0(waveX, -1.0, 1.0, -0.2, 1.2, true);
+        waveY = map_1_0(waveY, -1.0, 1.0, -0.2, 1.2, true);
+        vec2 aPos = vec2(
+          r.x * waveX,
+          r.y * waveY
+        );
+        len = length(aPos - uv * r) / forceRadius / texPixelRatio / 10.0;
+        d = clamp(1.0 - len, 0.0, 10.0) * autoforceCoefficient;
+        vec2 aforce = d * normalize(aPos - uv * r);
+
+        v += vec2(pRight - pLeft, pBottom - pTop) * 0.5;
+        v += mforce + aforce;
+        v *= viscosity;
+        gl_FragColor = vec4(v, data.zw);
+      }
+    </script>
+
+    <!--
+////////////////////////////////////////////////////
+///  moduleLoader_(383)  advectData  データを運ぶ
+////////////////////////////////////////////////////
+
+流体シミュレーションの一部を実装するもののようです。具体的には、流体の速度ベクトル場と圧力場のサンプリング、補間、および自由滑り（free-slip）や純粋ノイマン境界条件（pure Neumann boundary conditions）の処理を行っています。 -->
+
+    <script type="x-shader/x-fragment" id="fragmentShader_383">
+      // 383 advectData
+      precision highp float;
+      #define GLSLIFY 1
+
+      uniform float texPixelRatio;
+      uniform float attenuation;
+      uniform vec2 resolution;
+      uniform sampler2D dataTex;
+
+      vec2 sampleVelocity_1_0(sampler2D tex, vec2 uv, vec2 resolution){
+        vec2 cellOffset = vec2(0.0, 0.0);
+        vec2 multiplier = vec2(1.0, 1.0);
+
+        //free-slip boundary: the average flow across the boundary is restricted to 0
+        //avg(uA.xy, uB.xy) dot (boundary normal).xy = 0
+        //walls
+        if(uv.x < 0.0) {
+          cellOffset.x = 1.0;
+          multiplier.x = -1.0;
+
+        } else if(uv.x > 1.0) {
+          cellOffset.x = -1.0;
+          multiplier.x = -1.0;
+        }
+
+        if(uv.y < 0.0) {
+          cellOffset.y = 1.0;
+          multiplier.y = -1.0;
+
+        } else if(uv.y > 1.0) {
+          cellOffset.y = -1.0;
+          multiplier.y = -1.0;
+        }
+
+        return multiplier * texture2D(tex, uv + cellOffset / resolution).xy;
+      }
+
+      float samplePressure_2_1(sampler2D tex, vec2 uv, vec2 resolution){
+        vec2 cellOffset = vec2(0.0, 0.0);
+
+        //pure Neumann boundary conditions: 0 pressure gradient across the boundary
+        //dP/dx = 0
+        //walls
+        return texture2D(tex, uv + cellOffset / resolution).z;
+      }
+
+      vec2 bilerpVelocity(sampler2D tex, vec2 p, vec2 resolution) {
+        vec4 ij; // i0, j0, i1, j1
+        ij.xy = floor(p - 0.5) + 0.5;
+        ij.zw = ij.xy + 1.0;
+
+        vec4 uv = ij / resolution.xyxy;
+        vec2 d11 = sampleVelocity_1_0(tex, uv.xy, resolution);
+        vec2 d21 = sampleVelocity_1_0(tex, uv.zy, resolution);
+        vec2 d12 = sampleVelocity_1_0(tex, uv.xw, resolution);
+        vec2 d22 = sampleVelocity_1_0(tex, uv.zw, resolution);
+
+        vec2 a = p - ij.xy;
+
+        return mix(mix(d11, d21, a.x), mix(d12, d22, a.x), a.y);
+      }
+
+      void main(){
+        vec2 r = resolution * texPixelRatio;
+        vec2 p = gl_FragCoord.xy - sampleVelocity_1_0(dataTex, gl_FragCoord.xy / r, r);
+        gl_FragColor = vec4(bilerpVelocity(dataTex, p, r) * attenuation, samplePressure_2_1(dataTex, gl_FragCoord.xy / r, r), 0.0);
+      }
+    </script>
+
+    <!--
+////////////////////////////////////////////////////
+///  moduleLoader_(384)  initRenderImg
+////////////////////////////////////////////////////
+
+画像（テクスチャ）を画面上に描画する基本的なサンプル -->
+
+    <script type="x-shader/x-fragment" id="fragmentShader_384">
+      // 384
+      precision highp float;
+      #define GLSLIFY 1
+      uniform sampler2D tex;
+      varying vec2 vUv;
+      void main(){
+        vec4 color = texture2D(tex, vUv);
+        gl_FragColor = color;
+      }
+    </script>
+
+    <!--
+////////////////////////////////////////////////////
+///  moduleLoader_(385)  materialTemplate
+////////////////////////////////////////////////////
+全体に黒 -->
+
+    <script type="x-shader/x-fragment" id="fragmentShader_385">
+      // 385
+      precision mediump float;
+      #define GLSLIFY 1
+
+      void main(){
+        gl_FragColor = vec4(0.0);
+      }
+    </script>
+
+    <!--
+////////////////////////////////////////////////////
+///  moduleLoader_(58)
+////////////////////////////////////////////////////
+vertexShader -->
+
+    <script type="x-shader/x-vertex" id="vertexShader_58">
+      // 58
+      #define GLSLIFY 1
+      attribute vec3 position;
+      attribute vec2 uv;
+      varying vec2 vUv;
+
+      void main() {
+        vUv = uv;
+        gl_Position = vec4(position, 1.0);
+      }
+    </script>
+
+    <!--
+////////////////////////////////////////////////////
+///  moduleLoader_でない
+////////////////////////////////////////////////////
+vertexShader -->
+
+    <script type="x-shader/x-vertex" id="vertexShader">
+      varying vec2 vUv;
+      void main() {
+          vUv = vec2( uv.x, uv.y );
+          gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+      }
+    </script>
+  </body>
+</html>
