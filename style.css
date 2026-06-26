@@ -71,7 +71,7 @@ html {
   height: 100%;
 }
 body {
-  background-image: url(./img/white4.jpg);
+  /* background-image: url(./img/white4.jpg); */
   background-repeat: no-repeat;
   background-size: cover;
   background-position: center;
